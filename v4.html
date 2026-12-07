@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101113">
+<title>Performance HQ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+:root{--yellow:#ebc43b;--bg:#101113;--card:#1c1e21;--border:#34363a}
+body{margin:0;background:var(--bg);color:#eee;font:15px system-ui,sans-serif}
+main{max-width:850px;margin:auto;padding:24px 16px 110px}
+header{border-bottom:3px solid var(--yellow);padding-bottom:18px;margin-bottom:22px}
+small,.accent{color:var(--yellow);letter-spacing:1px}
+h1{font-size:28px;margin:8px 0}
+h2{font-size:17px;text-transform:uppercase;letter-spacing:1px}
+p{color:#a5a7ac}
+section{background:var(--card);border:1px solid var(--border);padding:16px;margin:14px 0;border-radius:5px}
+label{display:block;margin:12px 0 6px}
+input,select,textarea,button{width:100%;padding:12px;background:#111214;color:white;border:1px solid #414349;border-radius:4px;font:inherit}
+button{background:var(--yellow);color:#111;font-weight:800;border:0;margin-top:12px;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#292b30;color:#eee}
+.danger{background:#803b40;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--yellow);padding:15px}
+.stat b{display:block;font-size:28px;color:var(--yellow);margin-top:7px}
+.stat span{font-size:11px;color:#aaa;text-transform:uppercase}
+nav{position:fixed;bottom:0;left:0;right:0;background:#191b1e;border-top:1px solid #444;display:flex;justify-content:center;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{background:transparent;color:#aaa;font-size:11px;margin:0;max-width:150px;padding:10px 2px;border-radius:0}
+nav button.active{color:var(--yellow);border-top:2px solid var(--yellow)}
+nav svg{display:block;width:23px;height:23px;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.7}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border)}
+th{color:var(--yellow)}
+td input{min-width:58px;padding:8px}
+.bar{height:7px;background:#36383d;margin:7px 0 12px}
+.bar div{height:100%;background:var(--yellow)}
+.def div{background:#8998aa}
+output{float:right;color:var(--yellow)}
+input[type=range]{accent-color:var(--yellow);padding:0}
+details{padding:12px 0;border-bottom:1px solid #383a40}
+summary{cursor:pointer}
+[hidden]{display:none!important}
+#status{overflow-wrap:anywhere;color:var(--yellow)}
+#radar{width:100%;max-height:240px}
+#login{max-width:420px;margin:8vh auto}
+
+:root{--bg:#101114;--card:#191b20;--border:#2b2e35;--yellow:#e5c46b}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}main{max-width:1000px;padding-top:32px}header{border-bottom:1px solid var(--border);padding-bottom:22px}header h1{letter-spacing:-1.3px;font-size:32px}header p{margin:5px 0}h2{text-transform:none;letter-spacing:0;font-size:18px}section,.stat{border-radius:16px;padding:18px;border:1px solid var(--border)}.stat b{color:#f4f4f5;font-size:30px;letter-spacing:-1px}.stat span{letter-spacing:.6px}input,select,textarea,button{border-radius:10px}button{font-weight:650}nav{background:#17191e;border-color:var(--border)}nav button.active{border-top:0;background:#e5c46b12;border-radius:12px}nav button{margin:0 3px}.bar,.bar div{border-radius:8px}.bar{height:8px}#roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}#roster section{margin:0}#filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}#filters label{font-size:11px;color:#a5a7ac;margin:0 0 5px}#filters select{padding:10px 5px;font-size:13px}#welcome{font-size:13px}#status{font-size:12px} .chart{width:100%;height:auto;display:block}.chartnote{font-size:12px;color:#a5a7ac}.rankrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}.rankrow strong{flex:1}.rankrow span{color:var(--yellow)}@media(min-width:700px){#overview{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>R6 SIEGE // COMPETITIVE</small>
+<h1>PERFORMANCE HQ</h1>
+<p>NERDS E ATLETAS</p>
+</header>
+
+<section id="login">
+<h2>Acesso restrito</h2>
+<form id="loginForm">
+<label>E-mail</label>
+<input id="email" type="email" required autocomplete="username">
+<label>Senha</label>
+<input id="password" type="password" required autocomplete="current-password">
+<button>ENTRAR</button>
+</form>
+</section>
+
+<p id="status" role="status"></p>
+
+<div id="app" hidden>
+<p id="welcome"></p><div id="filters"><div><label for="period">Período</label><select id="period"><option value="0">Geral</option><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div><div><label for="filterMap">Mapa</label><select id="filterMap"><option value="">Todos</option></select></div><div><label for="filterOpp">Adversário</label><select id="filterOpp"><option value="">Todos</option></select></div></div>
+
+<div id="home" class="page">
+<h2>Visão geral</h2>
+<div id="overview" class="grid"></div><section><h2>Evolução coletiva</h2><div id="teamTrend"></div></section>
+<section>
+<h2>Últimos mapas</h2>
+<div id="recent"></div>
+</section>
+<section>
+<h2>K/D por jogo</h2>
+<div id="gamekd" class="scroll"></div>
+</section>
+</div>
+
+<div id="team" class="page" hidden>
+<h2>Roster // Active</h2>
+<div id="roster"></div><section><h2>Ranking por K/D</h2><div id="ranking"></div></section><section><h2>Evolução individual</h2><select id="trendPlayer" aria-label="Jogador"></select><div id="playerTrend"></div></section>
+<section>
+<h2>Estatísticas individuais</h2>
+<div id="playerStats" class="scroll"></div>
+</section>
+<section>
+<h2>Estatísticas por jogo</h2>
+<div id="games"></div>
+</section>
+</div>
+
+<div id="maps" class="page" hidden>
+<h2>Map pool // Análise tática</h2>
+<div id="mapStats"></div>
+</div>
+
+<div id="register" class="page" hidden>
+<h2>Registrar treino</h2>
+<section>
+<label>Data</label>
+<input id="date" type="date">
+<label>Horário</label>
+<select id="hour">
+<option>14h</option><option>16h</option><option>18h</option>
+</select>
+<label>Adversário</label>
+<input id="opp">
+<label>Mapa</label>
+<select id="map"></select>
+<div class="grid">
+<div>
+<label>Ataque / 6</label>
+<input id="atk" type="number" min="0" max="6" value="0">
+</div>
+<div>
+<label>Defesa / 6</label>
+<input id="def" type="number" min="0" max="6" value="0">
+</div>
+</div>
+<h2 id="score"></h2>
+</section>
+<section>
+<h2>Estatísticas individuais</h2>
+<label>Colar cinco linhas da planilha</label>
+<p>Kills, mortes, assists, open K e open D.</p>
+<textarea id="paste" rows="5"></textarea>
+<button id="fill" class="secondary">Preencher tabela</button>
+<div id="entry" class="scroll"></div>
+<button id="saveMap">SALVAR MAPA</button>
+<button id="cancelEdit" class="secondary" hidden>Cancelar edição</button>
+</section>
+<section>
+<h2>Importar / Exportar CSV</h2>
+<p>Data, hora, adversário, mapa, placar nós, placar eles, jogador, kills, mortes, assists, open K, open D. Defesa e ataque opcionais ao final.</p>
+<textarea id="csv" rows="5"></textarea>
+<button id="importCsv">Importar CSV</button>
+<button id="exportCsv" class="secondary">Exportar CSV</button>
+</section>
+</div>
+
+<div id="profile" class="page" hidden>
+<section>
+<small>IDENTIFICAÇÃO</small>
+<h1 id="nickname"></h1>
+<p id="role"></p>
+</section>
+<section id="assessment">
+<h2 id="assessmentTitle"></h2>
+<h1 id="average" class="accent"></h1>
+<svg id="radar" viewBox="0 0 240 240"></svg>
+<div id="ratings"></div>
+<label>Pontos positivos</label>
+<textarea id="strengths"></textarea>
+<label>Pontos a melhorar</label>
+<textarea id="improvements"></textarea>
+<label>Metas individuais</label>
+<textarea id="goals"></textarea>
+<button id="saveAssessment">SALVAR AVALIAÇÃO</button>
+</section>
+<section>
+<h2>Histórico de avaliações</h2>
+<div id="assessmentTrend"></div><div id="assessmentHistory"></div>
+</section>
+<section id="adminArea" hidden>
+<h2>Avaliações dos jogadores</h2>
+<div id="otherAssessments"></div>
+</section>
+<button id="refresh" class="secondary">Atualizar dados</button>
+<button id="logout" class="danger">Sair da conta</button>
+</div>
+</div>
+</main>
+
+<nav id="nav" hidden>
+<button data-page="home" class="active">
+<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Início
+</button>
+<button data-page="team">
+<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 3a4 4 0 0 1 0 8M18 14a5 5 0 0 1 4 5v2"/></svg>Time
+</button>
+<button data-page="maps">
+<svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>Mapas
+</button>
+<button id="registerNav" data-page="register">
+<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="M12 7v10M7 12h10"/></svg>Registro
+</button>
+<button data-page="profile">
+<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg>Perfil
+</button>
+</nav>
+
+<script>
+const db=supabase.createClient(
+'https://tkgyrixytazfomonrbbi.supabase.co',
+'sb_publishable_JuYiPt0oWF45xTn7bYxM2Q_8-EiuG1z'
+);
+const $=id=>document.getElementById(id);
+const P=['Shox','LzZ','Drkzin','Khaotyc','Kirim'];
+const R=['IGL / SUP','ENTRY','FLEX','SUPPORT','FLEX'];
+const M=['Clube','Covil','Fortaleza','Chalé','Labs','Villa','Banco','Kafe','Fronteira'];
+const H=['K','D','A','OK','OD'];
+const IGL=['Clareza das calls','Gestão de tempo','Adaptação','Controle emocional','Leitura do adversário','Gestão de vantagens','Comunicação coletiva','Qualidade das execuções'];
+const PLAYER=['Mecânica e mira','Comunicação','Tomada de decisão','Posicionamento','Trabalho em equipe','Controle emocional','Cumprimento da função','Adaptação'];
+let member=null,uid=null,data=[],scores=[],criteria=[],editing=null;
+const admin=()=>member?.role==='admin';
+const staff=()=>admin()||member?.role==='coach';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const ratio=(a,b)=>b?(a/b).toFixed(2):a?'∞':'—';
+const avg=a=>a.length?sum(a,x=>x)/a.length:0;
+const valid=n=>Number.isInteger(n)&&n>=0;
+const key=x=>JSON.stringify([x.date,x.hour,x.opp.toLowerCase(),x.map]);
+const game=x=>JSON.stringify([x.date,x.hour,x.opp.toLowerCase()]);
+const tot=(a,i)=>sum(a,x=>sum(x.stats,s=>s[i]));
+const status=t=>$('status').textContent=t;
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+function table(h,rows){
+return '<table><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+function groups(a){
+const g=new Map();
+for(const x of a){const k=game(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}
+return [...g.values()];
+}
+function playerRows(a){
+return P.map((p,i)=>{
+const s=H.map((_,j)=>sum(a,x=>x.stats[i][j]));
+return [p,...s,ratio(s[0],s[1]),s[0]-s[1],ratio(s[0],sum(a,x=>x.us+x.them)),ratio(s[3],s[4]),s[3]-s[4]];
+});
+}
+const PH=['Jogador',...H,'K/D','K-D','KPR','Open K/D','Open +/-'];
+function showPage(page){
+if(page==='register'&&!staff())return;
+document.querySelectorAll('.page').forEach(x=>x.hidden=x.id!==page);
+document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+$('filters').hidden=!['home','team','maps'].includes(page);window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+async function access(){
+const {data:s,error}=await db.auth.getSession();
+if(error)throw error;
+if(!s.session)return;
+uid=s.session.user.id;
+const r=await db.from('team_members').select('nickname,role').eq('user_id',uid).single();
+if(r.error||!r.data){await db.auth.signOut();throw Error('Acesso não autorizado.')}
+member=r.data;
+$('login').hidden=true;
+$('app').hidden=$('nav').hidden=false;
+$('registerNav').hidden=!staff();
+$('adminArea').hidden=!admin();
+$('nickname').textContent=member.nickname;
+$('welcome').textContent='Operador: '+member.nickname;
+$('role').textContent=admin()?'ADMINISTRADOR / IGL':staff()?'COACH':'JOGADOR';
+$('assessment').hidden=member.role==='coach';
+criteria=admin()?IGL:PLAYER;
+$('assessmentTitle').textContent=admin()?'Autoavaliação privada de IGL':'Autoavaliação individual';
+initRatings();
+await refresh();
+}
+$('loginForm').onsubmit=async e=>{
+e.preventDefault();
+const b=e.target.querySelector('button');b.disabled=true;
+try{
+status('Conectando...');
+const r=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+if(r.error)throw r.error;
+$('password').value='';
+await access();
+}catch(e){status(e.message)}finally{b.disabled=false}
+};
+$('logout').onclick=async()=>{
+const r=await db.auth.signOut();
+if(r.error)return status(r.error.message);
+location.reload();
+};
+async function refresh(){
+status('Sincronizando...');
+try{
+const r=await db.from('training_maps').select('id,match_data').order('created_at');
+if(r.error)throw r.error;
+data=r.data.map(x=>({...x.match_data,dbid:x.id}));
+render();
+await loadAssessments();
+status('Dados sincronizados.');
+}catch(e){status(e.message)}
+}
+$('refresh').onclick=refresh;
+function render(){
+ syncOpp();
+ const view=filtered();
+ renderTrends(view);
+const known=view.filter(x=>x.atk!=null&&x.def!=null);
+const w=view.filter(x=>x.us>x.them).length;
+$('overview').innerHTML=[
+['Win rate',pct(w,view.length)],
+['Team K/D',ratio(tot(view,0),tot(view,1))],
+['Ataque',pct(sum(known,x=>x.atk),known.length*6)],
+['Defesa',pct(sum(known,x=>x.def),known.length*6)],
+['Mapas',view.length],['Jogos',groups(view).length]
+].map(([k,v])=>'<div class="stat"><span>'+k+'</span><b>'+v+'</b></div>').join('');
+$('roster').innerHTML=P.map((p,i)=>'<section><small>0'+(i+1)+' // '+R[i]+'</small><h2>'+p+'</h2><b class="accent">'+playerRows(view)[i][6]+' K/D</b></section>').join('');
+$('playerStats').innerHTML=table(PH,playerRows(view));
+$('mapStats').innerHTML=M.map(m=>{
+const a=view.filter(x=>x.map===m),k=a.filter(x=>x.atk!=null&&x.def!=null);
+const at=k.length?100*sum(k,x=>x.atk)/(6*k.length):0;
+const de=k.length?100*sum(k,x=>x.def)/(6*k.length):0;
+return '<section><h2>'+m+'</h2><p>'+a.length+' mapas · WR '+pct(a.filter(x=>x.us>x.them).length,a.length)+'</p>Ataque '+pct(sum(k,x=>x.atk),6*k.length)+'<div class="bar"><div style="width:'+at+'%"></div></div>Defesa '+pct(sum(k,x=>x.def),6*k.length)+'<div class="bar def"><div style="width:'+de+'%"></div></div></section>';
+}).join('');
+$('gamekd').innerHTML=table(['Jogo','Kills','Mortes','K/D'],groups(view).reverse().map(a=>[a[0].date+' '+a[0].hour+' vs '+a[0].opp,tot(a,0),tot(a,1),ratio(tot(a,0),tot(a,1))]));
+$('games').innerHTML=groups(view).reverse().map(a=>'<details><summary>'+esc(a[0].date+' '+a[0].hour+' vs '+a[0].opp)+'</summary><p>'+esc(a.map(x=>x.map+' '+x.us+'–'+x.them).join(' / '))+'</p><div class="scroll">'+table(PH,playerRows(a))+'</div></details>').join('')||'Nenhum jogo registrado.';
+$('recent').replaceChildren();
+if(!view.length)$('recent').textContent='Nenhum mapa registrado.';
+for(const x of [...view].reverse()){
+const d=document.createElement('details');
+const s=document.createElement('summary');
+s.textContent=x.map+' | '+x.us+'–'+x.them+' vs '+x.opp;
+d.append(s);
+const p=document.createElement('p');
+p.textContent=x.date+' • '+x.hour;
+d.append(p);
+const t=document.createElement('div');t.className='scroll';t.innerHTML=table(PH,playerRows([x]));d.append(t);
+if(staff()){
+const b=document.createElement('button');b.textContent='Editar mapa';b.onclick=()=>editMap(x);d.append(b);
+}
+if(admin()){
+const b=document.createElement('button');b.className='danger';b.textContent='Excluir mapa';b.onclick=async()=>{
+if(!confirm('Excluir este mapa?'))return;
+const r=await db.from('training_maps').delete().eq('id',x.dbid);
+if(r.error)return status(r.error.message);
+await refresh();
+};d.append(b);
+}
+$('recent').append(d);
+}
+}
+
+function syncOpp(){const el=$('filterOpp'),old=el.value;el.replaceChildren(new Option('Todos',''));[...new Set(data.map(x=>x.opp))].sort().forEach(x=>el.add(new Option(x,x)));el.value=[...el.options].some(x=>x.value===old)?old:'';}
+function filtered(){const n=Number($('period').value),end=today(),d=new Date(end+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-n+1);const start=d.toISOString().slice(0,10);return data.filter(x=>(!n||(x.date>=start&&x.date<=end))&&(!$('filterMap').value||x.map===$('filterMap').value)&&(!$('filterOpp').value||x.opp===$('filterOpp').value)).sort((a,b)=>(a.date+a.hour).localeCompare(b.date+b.hour));}
+function trend(id,points,unit,maxFixed){const el=$(id);if(!points.length){el.textContent='Sem dados no período.';return;}const finite=points.filter(p=>Number.isFinite(p.v));if(!finite.length){el.textContent='Sem valores calculáveis.';return;}const max=maxFixed||Math.max(1,...finite.map(p=>p.v))*1.1;const x=i=>36+i*290/Math.max(1,points.length-1),y=v=>142-v/max*120;const path=points.map((p,i)=>Number.isFinite(p.v)?`${i&&Number.isFinite(points[i-1].v)?'L':'M'}${x(i)},${y(p.v)}`:'').join(' ');el.innerHTML='<svg class="chart" viewBox="0 0 350 170" role="img" aria-label="Evolução '+esc(unit)+'">'+[0,.5,1].map(t=>`<line x1="36" x2="326" y1="${y(max*t)}" y2="${y(max*t)}" stroke="#34363a"/><text x="30" y="${y(max*t)+4}" text-anchor="end" fill="#a5a7ac" font-size="10">${(max*t).toFixed(1)}</text>`).join('')+`<path d="${path}" fill="none" stroke="#e5c46b" stroke-width="2.5"/>`+points.map((p,i)=>Number.isFinite(p.v)?`<circle cx="${x(i)}" cy="${y(p.v)}" r="3" fill="#e5c46b"><title>${esc(p.label)}: ${p.v.toFixed(2)}</title></circle>`:'').join('')+'</svg><p class="chartnote">'+esc(points[0].label)+' — '+esc(points.at(-1).label)+' · '+esc(unit)+'</p>';}
+function renderTrends(a){const g=groups(a);const label=x=>x[0].date+' '+x[0].hour;trend('teamTrend',g.map(x=>({label:label(x),v:tot(x,1)?tot(x,0)/tot(x,1):NaN})),'K/D por jogo');const i=Number($('trendPlayer').value);trend('playerTrend',g.map(x=>({label:label(x),v:sum(x,m=>m.stats[i][1])?sum(x,m=>m.stats[i][0])/sum(x,m=>m.stats[i][1]):NaN})),'K/D por jogo');const rank=P.map((p,i)=>({p,k:sum(a,x=>x.stats[i][0]),d:sum(a,x=>x.stats[i][1])})).sort((a,b)=>(b.d?b.k/b.d:b.k?Infinity:-1)-(a.d?a.k/a.d:a.k?Infinity:-1));$('ranking').innerHTML=a.length?rank.map((r,i)=>`<div class="rankrow"><span>${i+1}</span><strong>${esc(r.p)}</strong><span>${ratio(r.k,r.d)}</span></div>`).join(''):'Sem dados no período.';}
+M.forEach(m=>$('filterMap').add(new Option(m)));P.forEach((p,i)=>$('trendPlayer').add(new Option(p,i)));['period','filterMap','filterOpp','trendPlayer'].forEach(id=>$(id).onchange=render);
+
+M.forEach(m=>$('map').add(new Option(m)));
+$('date').value=today();
+$('entry').innerHTML='<table><tr><th>Jogador</th>'+H.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+P.map((p,i)=>'<tr><td>'+p+'</td>'+H.map((h,j)=>'<td><input id="p'+i+j+'" type="number" min="0" value="0" aria-label="'+p+' '+h+'"></td>').join('')+'</tr>').join('')+'</table>';
+function score(){
+const a=+$('atk').value,d=+$('def').value,n=a+d;
+$('score').textContent=valid(a)&&valid(d)&&a<=6&&d<=6?n+' : '+(12-n)+' // '+(n>6?'VITÓRIA':n===6?'EMPATE':'DERROTA'):'Informe valores de 0 a 6';
+}
+$('atk').oninput=$('def').oninput=score;
+score();
+$('fill').onclick=()=>{
+const a=$('paste').value.trim().split(/\r?\n/).map(l=>l.trim().split(/[\s,;]+/).map(Number));
+if(a.length!==5||a.some(r=>r.length!==5||!r.every(valid)))return alert('Informe cinco linhas com cinco números.');
+a.forEach((r,i)=>r.forEach((v,j)=>$('p'+i+j).value=v));
+};
+function editMap(x){
+editing=x.dbid;
+for(const k of ['date','hour','opp','map','atk','def'])$(k).value=x[k]??'';
+x.stats.forEach((r,i)=>r.forEach((v,j)=>$('p'+i+j).value=v));
+$('cancelEdit').hidden=false;
+$('saveMap').textContent='ATUALIZAR MAPA';
+score();showPage('register');
+}
+function resetEdit(){
+editing=null;$('cancelEdit').hidden=true;
+$('saveMap').textContent='SALVAR MAPA';
+}
+$('cancelEdit').onclick=resetEdit;
+async function writeMap(x,existing){
+const r=existing?await db.from('training_maps').update({match_data:x}).eq('id',existing):await db.from('training_maps').insert({match_data:x});
+if(r.error)throw r.error;
+}
+$('saveMap').onclick=async()=>{
+if(!staff())return;
+const a=+$('atk').value,d=+$('def').value;
+const x={date:$('date').value,hour:$('hour').value,opp:$('opp').value.trim(),map:$('map').value,atk:a,def:d,us:a+d,them:12-a-d,stats:P.map((_,i)=>H.map((_,j)=>+$('p'+i+j).value))};
+if(!x.date||!x.opp||!valid(a)||!valid(d)||a>6||d>6||x.stats.some(r=>!r.every(valid)))return alert('Confira os campos.');
+const duplicate=data.find(y=>key(y)===key(x)&&y.dbid!==editing);
+if(editing&&duplicate)return alert('Já existe outro mapa com esses dados.');
+if(duplicate&&!confirm('Substituir mapa existente?'))return;
+$('saveMap').disabled=true;
+try{await writeMap(x,editing||duplicate?.dbid);resetEdit();await refresh();alert('Mapa salvo.')}
+catch(e){status(e.message)}finally{$('saveMap').disabled=false}
+};
+function parse(line,sep){
+let a=[],s='',q=false;
+for(let i=0;i<line.length;i++){
+let c=line[i];
+if(c==='"'){if(q&&line[i+1]==='"'){s+='"';i++}else q=!q}
+else if(c===sep&&!q){a.push(s.trim());s=''}else s+=c;
+}
+a.push(s.trim());return a;
+}
+$('importCsv').onclick=async()=>{
+if(!staff())return;
+try{
+const g=new Map();
+for(const l of $('csv').value.trim().split(/\r?\n/)){
+if(!l.trim())continue;
+const r=parse(l,l.includes(';')?';':',');
+if(/^data$/i.test(r[0]))continue;
+const [date,hour,opp,map,u,t,p,...v]=r;
+const us=Number(u),them=Number(t),i=P.findIndex(n=>n.toLowerCase()===p?.toLowerCase()),s=v.slice(0,5).map(Number);
+const def=v[5]?Number(v[5]):null,atk=v[6]?Number(v[6]):null;
+if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!['14h','16h','18h'].includes(hour)||!opp||!M.includes(map)||!valid(us)||!valid(them)||us+them!==12||i<0||s.length!==5||!s.every(valid)||((def!==null||atk!==null)&&(!valid(def)||!valid(atk)||def>6||atk>6||def+atk!==us)))throw Error('Linha inválida: '+l);
+const x={date,hour,opp,map,us,them,def,atk,stats:Array(5).fill(null)},k=key(x);
+if(!g.has(k))g.set(k,x);
+const y=g.get(k);
+if(y.stats[i]||y.us!==us||y.them!==them||y.def!==def||y.atk!==atk)throw Error('Dados inconsistentes.');
+y.stats[i]=s;
+}
+const a=[...g.values()];
+if(!a.length||a.some(x=>x.stats.some(s=>!s)))throw Error('Cada mapa precisa dos cinco jogadores.');
+if(!confirm('Importar '+a.length+' mapas?'))return;
+$('importCsv').disabled=true;
+for(const x of a)await writeMap(x,data.find(y=>key(y)===key(x))?.dbid);
+await refresh();alert('Importação concluída.');
+}catch(e){await refresh();status('Importação interrompida: '+e.message)}
+finally{$('importCsv').disabled=false}
+};
+$('exportCsv').onclick=()=>{
+const q=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';
+const rows=[['Data','Hora','Adversário','Mapa','Nós','Eles','Jogador',...H,'Defesa','Ataque'],...data.flatMap(x=>P.map((p,i)=>[x.date,x.hour,x.opp,x.map,x.us,x.them,p,...x.stats[i],x.def,x.atk]))];
+const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'}));
+const a=document.createElement('a');a.href=url;a.download='performance-hq.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+function initRatings(){
+scores=criteria.map(()=>5);
+$('ratings').replaceChildren();
+criteria.forEach((n,i)=>{
+const l=document.createElement('label');l.textContent=n;
+const o=document.createElement('output');o.textContent=5;l.append(o);
+const r=document.createElement('input');r.type='range';r.min=0;r.max=10;r.value=5;r.setAttribute('aria-label',n);
+r.oninput=()=>{scores[i]=+r.value;o.textContent=r.value;radar()};
+$('ratings').append(l,r);
+});radar();
+}
+function radar(){
+$('average').textContent=avg(scores).toFixed(1)+' / 10';
+const p=(i,r)=>[120+Math.sin(i*Math.PI/4)*r,120-Math.cos(i*Math.PI/4)*r];
+$('radar').innerHTML=[25,50,75,100].map(r=>'<polygon points="'+criteria.map((_,i)=>p(i,r).join(',')).join(' ')+'" fill="none" stroke="#45474c"/>').join('')+criteria.map((_,i)=>'<text x="'+p(i,112)[0]+'" y="'+(p(i,112)[1]+4)+'" fill="#ddd" font-size="10" text-anchor="middle">'+(i+1)+'</text>').join('')+'<polygon points="'+scores.map((v,i)=>p(i,v*10).join(',')).join(' ')+'" fill="#ebc43b44" stroke="#ebc43b" stroke-width="2"/>';
+}
+$('saveAssessment').onclick=async()=>{
+$('saveAssessment').disabled=true;
+try{
+const r=await db.from('self_assessments').insert({user_id:uid,scores:[...scores],strengths:$('strengths').value,improvements:$('improvements').value,goals:$('goals').value});
+if(r.error)throw r.error;
+await loadAssessments();alert('Avaliação salva.');
+}catch(e){status(e.message)}finally{$('saveAssessment').disabled=false}
+};
+function assessmentCard(x,name,names){
+const s=Array.isArray(x.scores)?x.scores:[];
+return '<details><summary>'+esc(name)+' • '+esc(new Date(x.created_at).toLocaleDateString('pt-BR'))+' • '+avg(s).toFixed(1)+'/10</summary>'+names.map((n,i)=>'<p>'+esc(n)+': '+esc(s[i])+'/10</p>').join('')+'<p>Positivos: '+esc(x.strengths)+'</p><p>Melhorias: '+esc(x.improvements)+'</p><p>Metas: '+esc(x.goals)+'</p></details>';
+}
+async function loadAssessments(){
+const r=await db.from('self_assessments').select('*').order('created_at',{ascending:false});
+if(r.error)throw r.error;
+trend('assessmentTrend',r.data.filter(x=>x.user_id===uid).reverse().map(x=>({label:new Date(x.created_at).toLocaleDateString('pt-BR'),v:avg(x.scores)})),'Nota média',10);
+ $('assessmentHistory').innerHTML=r.data.filter(x=>x.user_id===uid).map(x=>assessmentCard(x,member.nickname,criteria)).join('')||'Nenhuma avaliação.';
+if(admin()){
+const m=await db.from('team_members').select('user_id,nickname');
+if(m.error)throw m.error;
+$('otherAssessments').innerHTML=r.data.filter(x=>x.user_id!==uid).map(x=>assessmentCard(x,m.data.find(y=>y.user_id===x.user_id)?.nickname||'Jogador',PLAYER)).join('')||'Nenhuma avaliação dos jogadores.';
+}
+}
+access().catch(e=>status(e.message));
+</script>
+</body>
+</html>
