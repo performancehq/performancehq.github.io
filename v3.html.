@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance HQ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101113;color:#fff;font-family:system-ui,sans-serif}
+main{max-width:420px;margin:12vh auto;padding:24px}
+small{color:#ebc43b;letter-spacing:2px}
+h1{font-size:32px;margin:12px 0}
+p{color:#aaa}
+section{background:#1c1e21;border:1px solid #34363a;padding:22px;margin-top:25px}
+label{display:block;margin:16px 0 8px}
+input,button{width:100%;padding:14px;font:inherit;border-radius:4px}
+input{background:#101113;border:1px solid #444;color:white}
+button{background:#ebc43b;color:#101113;border:0;font-weight:800;margin-top:22px}
+#status{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<small>R6 SIEGE // COMPETITIVE</small>
+<h1>PERFORMANCE HQ</h1>
+<p>NERDS E ATLETAS</p>
+<section id="login">
+<h2>Acesso restrito</h2>
+<form id="form">
+<label>E-mail</label>
+<input id="email" type="email" required autocomplete="username">
+<label>Senha</label>
+<input id="password" type="password" required autocomplete="current-password">
+<button id="enter">ENTRAR</button>
+</form>
+</section>
+<section id="panel" hidden>
+<h2 id="nickname"></h2>
+<p id="role"></p>
+<p>Conexão estabelecida com sucesso.</p>
+<button id="logout">SAIR DA CONTA</button>
+</section>
+<p id="status" role="status"></p>
+</main>
+<script>
+const db = supabase.createClient(
+  'https://tkgyrixytazfomonrbbi.supabase.co',
+  'sb_publishable_JuYiPt0oWF45xTn7bYxM2Q_8-EiuG1z'
+);
+
+const $ = id => document.getElementById(id);
+
+async function checkAccess(){
+  $('panel').hidden = true;
+  $('login').hidden = false;
+
+  const {data,error:sessionError} = await db.auth.getSession();
+  if(sessionError){
+    $('status').textContent = sessionError.message;
+    return;
+  }
+  if(!data.session) return;
+
+  const {data:member,error} = await db
+    .from('team_members')
+    .select('nickname,role')
+    .eq('user_id',data.session.user.id)
+    .single();
+
+  if(error || !member){
+    await db.auth.signOut();
+    $('status').textContent = 'Acesso não autorizado ou falha na consulta.';
+    return;
+  }
+
+  $('nickname').textContent = member.nickname;
+  $('role').textContent = member.role === 'admin'
+    ? 'ADMINISTRADOR / IGL'
+    : member.role === 'coach'
+    ? 'COACH'
+    : 'JOGADOR';
+
+  $('login').hidden = true;
+  $('panel').hidden = false;
+  $('status').textContent = '';
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('enter').disabled = true;
+  $('status').textContent = 'Conectando...';
+
+  try{
+    const {error} = await db.auth.signInWithPassword({
+      email: $('email').value.trim(),
+      password: $('password').value
+    });
+
+    if(error) throw error;
+    $('password').value = '';
+    await checkAccess();
+  }catch(error){
+    $('status').textContent = error.message;
+  }finally{
+    $('enter').disabled = false;
+  }
+};
+
+$('logout').onclick = async () => {
+  const {error} = await db.auth.signOut();
+  if(error){
+    $('status').textContent = error.message;
+    return;
+  }
+  location.reload();
+};
+
+checkAccess();
+</script>
+</body>
+</html>
